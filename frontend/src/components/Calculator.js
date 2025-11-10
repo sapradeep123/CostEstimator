@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import './Calculator.css';
-
-const API_URL = 'http://localhost:5000/api';
+import API_URL from '../config';
 
 const TABS = [
   { id: 'platforms', label: 'Platforms' },
@@ -42,7 +41,13 @@ function Calculator() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('platforms');
   const [expandedSections, setExpandedSections] = useState({});
-  const [selectedBillingPeriod, setSelectedBillingPeriod] = useState('month');
+  const [categoryBillingPeriods, setCategoryBillingPeriods] = useState({
+    platforms: 'month',
+    operatingSystems: 'month',
+    apps: 'month',
+    products: 'month',
+    additionalServices: 'month'
+  });
 
   useEffect(() => {
     fetchOptions();
@@ -54,7 +59,7 @@ function Calculator() {
     } else {
       setCostBreakdown(null);
     }
-  }, [selections, selectedBillingPeriod]);
+  }, [selections, categoryBillingPeriods]);
 
   const fetchOptions = async () => {
     try {
@@ -75,7 +80,7 @@ function Calculator() {
     try {
       const response = await axios.post(`${API_URL}/calculator/calculate`, {
         ...selections,
-        billingPeriod: selectedBillingPeriod
+        billingPeriods: categoryBillingPeriods
       });
       setCostBreakdown(response.data);
     } catch (error) {
@@ -112,7 +117,22 @@ function Calculator() {
     const categoryKey = category === 'operatingSystems' ? 'operatingSystems' : 
                        category === 'additionalServices' ? 'additionalServices' : category;
     
-    return costBreakdown[categoryKey] || [];
+    const breakdownItems = costBreakdown[categoryKey] || [];
+    const selectedIds = selections[category];
+    
+    // Ensure each item has an ID - if missing, try to find it from options
+    return breakdownItems.map(item => {
+      if (!item.id && options[category]) {
+        const matchingOption = options[category].find(opt => opt.name === item.name);
+        if (matchingOption) {
+          return { ...item, id: matchingOption.id };
+        }
+      }
+      return item;
+    }).filter(item => {
+      // Only return items that are actually selected
+      return item.id && selectedIds.includes(item.id);
+    });
   };
 
   const getCategoryTotal = (category) => {
@@ -120,6 +140,13 @@ function Calculator() {
     return items.reduce((sum, item) => {
       return sum + (item.cost || 0);
     }, 0);
+  };
+
+  const handleCategoryBillingPeriodChange = (category, period) => {
+    setCategoryBillingPeriods(prev => ({
+      ...prev,
+      [category]: period
+    }));
   };
 
   const totalCost = costBreakdown ? (() => {
@@ -149,23 +176,9 @@ function Calculator() {
           <p>Configure and estimate costs for platform maintenance services</p>
         </div>
         <div className="cost-header-right">
-          <div className="billing-period-selector">
-            <label>View Cost Per:</label>
-            <select
-              value={selectedBillingPeriod}
-              onChange={(e) => setSelectedBillingPeriod(e.target.value)}
-              className="period-select"
-            >
-              {BILLING_PERIODS.map(period => (
-                <option key={period.value} value={period.value}>
-                  {period.label}
-                </option>
-              ))}
-            </select>
-          </div>
           <div className="estimated-cost">
             <div className="estimated-cost-label">
-              Estimated Cost ({getPeriodLabel(selectedBillingPeriod)})
+              Total Estimated Cost
             </div>
             <div className="estimated-cost-amount">₹{totalCost.toFixed(2)}</div>
           </div>
@@ -197,6 +210,7 @@ function Calculator() {
               const categoryTotal = getCategoryTotal(tab.id);
               const isExpanded = expandedSections[tab.id] !== false;
 
+              const categoryPeriod = categoryBillingPeriods[tab.id] || 'month';
               return (
                 <div key={tab.id} className="service-section">
                   <div 
@@ -205,27 +219,78 @@ function Calculator() {
                   >
                     <div className="service-section-title">{tab.label}</div>
                     <div className="service-section-cost">
-                      Estimated Cost ({getPeriodLabel(selectedBillingPeriod)}) ₹{categoryTotal.toFixed(2)}
+                      Estimated Cost ({getPeriodLabel(categoryPeriod)}) ₹{categoryTotal.toFixed(2)}
                       <span className={`expand-icon ${isExpanded ? 'expanded' : ''}`}>▼</span>
                     </div>
                   </div>
                   {isExpanded && (
                     <div className="service-section-content">
-                      <div className="service-section-total">
-                        ESTIMATED COST ({getPeriodLabel(selectedBillingPeriod).toUpperCase()}) ₹{categoryTotal.toFixed(2)}
+                      <div className="service-section-controls">
+                        <div className="category-billing-selector">
+                          <label>Billing Period for {tab.label}:</label>
+                          <select
+                            value={categoryPeriod}
+                            onChange={(e) => {
+                              e.stopPropagation();
+                              handleCategoryBillingPeriodChange(tab.id, e.target.value);
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="period-select"
+                          >
+                            {BILLING_PERIODS.map(period => (
+                              <option key={period.value} value={period.value}>
+                                {period.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="service-section-total">
+                          ESTIMATED COST ({getPeriodLabel(categoryPeriod).toUpperCase()}) ₹{categoryTotal.toFixed(2)}
+                        </div>
                       </div>
                       <div className="service-items-list">
-                        {selectedItems.map((item, index) => (
-                          <div key={index} className="service-item">
-                            <div className="service-item-name">{item.name}</div>
-                            <div className="service-item-cost">
-                              ₹{item.cost.toFixed(2)} / {getPeriodLabel(selectedBillingPeriod).toLowerCase()}
+                        {selectedItems.map((item, index) => {
+                          // Get the item ID - either from item.id or find it from options
+                          let itemId = item.id;
+                          if (!itemId) {
+                            // Fallback: find ID by matching name in options
+                            const matchingOption = options[tab.id]?.find(opt => opt.name === item.name);
+                            itemId = matchingOption?.id;
+                          }
+                          
+                          return (
+                            <div key={itemId || index} className="service-item">
+                              <div className="service-item-content">
+                                <div className="service-item-name">{item.name}</div>
+                                <div className="service-item-cost">
+                                  ₹{item.cost.toFixed(2)} / {getPeriodLabel(categoryPeriod).toLowerCase()}
+                                </div>
+                                {item.description && (
+                                  <div className="service-item-description">{item.description}</div>
+                                )}
+                              </div>
+                              <button
+                                className="service-item-remove"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  e.preventDefault();
+                                  if (itemId) {
+                                    // Ensure ID is a number to match selection format
+                                    const idToRemove = typeof itemId === 'string' ? parseInt(itemId, 10) : itemId;
+                                    console.log('Removing item:', idToRemove, 'from category:', tab.id, 'Current selections:', selections[tab.id]);
+                                    handleSelection(tab.id, idToRemove);
+                                  } else {
+                                    console.error('Item ID not found for:', item.name, 'Item:', item);
+                                  }
+                                }}
+                                title="Remove service"
+                                type="button"
+                              >
+                                ✕ Remove
+                              </button>
                             </div>
-                            {item.description && (
-                              <div className="service-item-description">{item.description}</div>
-                            )}
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -265,8 +330,9 @@ function Calculator() {
                       } catch (e) {
                         prices = {};
                       }
-                      const price = prices[selectedBillingPeriod] !== undefined ? prices[selectedBillingPeriod] : item.cost;
-                      return `₹${price.toFixed(2)}/${getPeriodLabel(selectedBillingPeriod).toLowerCase()}`;
+                      const categoryPeriod = categoryBillingPeriods[activeTab] || 'month';
+                      const price = prices[categoryPeriod] !== undefined ? prices[categoryPeriod] : item.cost;
+                      return `₹${price.toFixed(2)}/${getPeriodLabel(categoryPeriod).toLowerCase()}`;
                     })()}
                   </div>
                   <button className="service-card-button">Load</button>

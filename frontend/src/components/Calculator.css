@@ -182,13 +182,45 @@
   background: white;
 }
 
+.service-section-controls {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.category-billing-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.category-billing-selector label {
+  color: #333;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.category-billing-selector .period-select {
+  padding: 0.5rem 1rem;
+  border: 2px solid #2d5016;
+  border-radius: 6px;
+  background: white;
+  color: #2d5016;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.category-billing-selector .period-select:hover {
+  background: #f0f7ed;
+}
+
 .service-section-total {
   font-size: 1.2rem;
   font-weight: 700;
   color: #2d5016;
-  margin-bottom: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 2px solid #e0e0e0;
 }
 
 .service-items-list {
@@ -205,20 +237,26 @@
   background: #f9f9f9;
   border-radius: 6px;
   border-left: 4px solid #2d5016;
+  gap: 1rem;
+}
+
+.service-item-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .service-item-name {
   font-weight: 600;
   color: #333;
-  flex: 1;
+  margin-bottom: 0.25rem;
 }
 
 .service-item-cost {
   font-weight: 700;
   color: #2d5016;
   font-size: 1.1rem;
-  margin-left: 1rem;
-  text-align: right;
+  margin-bottom: 0.5rem;
 }
 
 .cost-note {
@@ -229,10 +267,37 @@
 }
 
 .service-item-description {
-  width: 100%;
   font-size: 0.9rem;
   color: #666;
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.service-item-remove {
+  background: #dc3545;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  white-space: nowrap;
+  align-self: flex-start;
+  margin-top: 0.25rem;
+  position: relative;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+.service-item-remove:hover {
+  background: #c82333;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+}
+
+.service-item-remove:active {
+  transform: translateY(0);
 }
 
 /* Services Grid Section */

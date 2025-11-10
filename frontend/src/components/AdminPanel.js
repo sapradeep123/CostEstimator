@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import './AdminPanel.css';
-
-const API_URL = 'http://localhost:5000/api';
+import API_URL from '../config';
 
 const CATEGORIES = [
   { id: 'platforms', label: 'Platforms', key: 'platforms' },
@@ -27,6 +26,7 @@ function AdminPanel() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [editingItem, setEditingItem] = useState(null);
+  const [viewingItem, setViewingItem] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [formData, setFormData] = useState({ 
     name: '', 
@@ -52,29 +52,53 @@ function AdminPanel() {
   const fetchPricingData = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API_URL}/admin/pricing-data`);
+      setMessage('');
+      const response = await axios.get(`${API_URL}/admin/pricing-data`, {
+        timeout: 10000 // 10 second timeout
+      });
+      
+      // Check if response data exists
+      if (!response.data) {
+        throw new Error('No data received from server');
+      }
+      
       // Parse prices JSON for each item
       const parsedData = {};
       Object.keys(response.data).forEach(key => {
-        parsedData[key] = response.data[key].map(item => {
-          let prices = {};
-          try {
-            prices = item.prices ? (typeof item.prices === 'string' ? JSON.parse(item.prices) : item.prices) : {};
-          } catch (e) {
-            prices = {};
-          }
-          return {
-            ...item,
-            prices: prices
-          };
-        });
+        if (Array.isArray(response.data[key])) {
+          parsedData[key] = response.data[key].map(item => {
+            let prices = {};
+            try {
+              prices = item.prices ? (typeof item.prices === 'string' ? JSON.parse(item.prices) : item.prices) : {};
+            } catch (e) {
+              prices = {};
+            }
+            return {
+              ...item,
+              prices: prices
+            };
+          });
+        } else {
+          parsedData[key] = [];
+        }
       });
       setPricingData(parsedData);
       setLoading(false);
     } catch (error) {
       console.error('Error fetching pricing data:', error);
-      setMessage('Error loading data');
+      let errorMessage = 'Error loading data';
+      if (error.code === 'ECONNABORTED') {
+        errorMessage = 'Request timeout. Please check if the backend server is running.';
+      } else if (error.response) {
+        errorMessage = `Error loading data: ${error.response.status} - ${error.response.statusText}`;
+      } else if (error.request) {
+        errorMessage = 'Cannot connect to backend server. Please ensure it is running on http://localhost:5000';
+      } else if (error.message) {
+        errorMessage = `Error loading data: ${error.message}`;
+      }
+      setMessage(errorMessage);
       setLoading(false);
+      setPricingData(null);
     }
   };
 
@@ -218,6 +242,7 @@ function AdminPanel() {
 
   const handleCancel = () => {
     setEditingItem(null);
+    setViewingItem(null);
     setShowAddForm(false);
     setFormData({ 
       name: '', 
@@ -233,6 +258,82 @@ function AdminPanel() {
         annual: ''
       }
     });
+  };
+
+  const handleView = (item) => {
+    let prices = {};
+    try {
+      prices = item.prices ? (typeof item.prices === 'string' ? JSON.parse(item.prices) : item.prices) : {};
+    } catch (e) {
+      prices = {};
+    }
+    setViewingItem({ ...item, prices });
+  };
+
+  const handleDownloadSample = async () => {
+    try {
+      showMessage('Downloading sample file...');
+      const response = await axios.get(`${API_URL}/admin/download-sample`, {
+        responseType: 'blob',
+        timeout: 30000
+      });
+      
+      // Check if response is actually a blob
+      if (!response.data) {
+        throw new Error('No data received from server');
+      }
+      
+      // Create blob from response
+      const blob = response.data instanceof Blob 
+        ? response.data 
+        : new Blob([response.data], { 
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+          });
+      
+      // Create download link
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'pricing_data_sample.xlsx';
+      link.style.display = 'none';
+      
+      // Trigger download
+      document.body.appendChild(link);
+      link.click();
+      
+      // Cleanup
+      setTimeout(() => {
+        if (document.body.contains(link)) {
+          document.body.removeChild(link);
+        }
+        window.URL.revokeObjectURL(url);
+      }, 100);
+      
+      showMessage('Sample file downloaded successfully');
+    } catch (error) {
+      console.error('Download error:', error);
+      let errorMsg = 'Error downloading sample file';
+      if (error.response) {
+        // Try to read error message from blob response
+        if (error.response.data instanceof Blob) {
+          error.response.data.text().then(text => {
+            try {
+              const errorData = JSON.parse(text);
+              showMessage(`Error: ${errorData.error || errorMsg}`, true);
+            } catch {
+              showMessage(errorMsg, true);
+            }
+          });
+        } else {
+          errorMsg = error.response.data?.error || errorMsg;
+          showMessage(errorMsg, true);
+        }
+      } else if (error.message) {
+        showMessage(`${errorMsg}: ${error.message}`, true);
+      } else {
+        showMessage(errorMsg, true);
+      }
+    }
   };
 
   const handleFileChange = (e) => {
@@ -254,12 +355,24 @@ function AdminPanel() {
       const response = await axios.post(`${API_URL}/admin/upload`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      showMessage(`Success! ${response.data.message}`);
+      
+      let message = `Success! ${response.data.message}`;
+      if (response.data.duplicates && response.data.duplicates.length > 0) {
+        const duplicateLines = response.data.duplicates.map(d => `Line ${d.line}: ${d.name}`).join(', ');
+        message += `\n\nDuplicates found (not updated): ${duplicateLines}`;
+      }
+      
+      showMessage(message);
       setFile(null);
       document.querySelector('input[type="file"]').value = '';
       fetchPricingData();
     } catch (error) {
-      showMessage(error.response?.data?.error || 'Error uploading file', true);
+      let errorMsg = error.response?.data?.error || 'Error uploading file';
+      if (error.response?.data?.duplicates && error.response.data.duplicates.length > 0) {
+        const duplicateLines = error.response.data.duplicates.map(d => `Line ${d.line}: ${d.name}`).join(', ');
+        errorMsg += `\n\nDuplicates found: ${duplicateLines}`;
+      }
+      showMessage(errorMsg, true);
     } finally {
       setUploading(false);
     }
@@ -280,6 +393,15 @@ function AdminPanel() {
       {/* Excel Upload Section */}
       <div className="admin-section">
         <h3>Bulk Upload (Excel)</h3>
+        <div className="upload-actions">
+          <button
+            onClick={handleDownloadSample}
+            className="btn-download-sample"
+            type="button"
+          >
+            📥 Download Sample File
+          </button>
+        </div>
         <form onSubmit={handleUpload} className="upload-form">
           <input
             type="file"
@@ -312,6 +434,61 @@ function AdminPanel() {
           </button>
         ))}
       </div>
+
+      {/* View Modal */}
+      {viewingItem && (
+        <div className="modal-overlay" onClick={handleCancel}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Rate Card - {viewingItem.name}</h3>
+              <button className="modal-close" onClick={handleCancel}>✕</button>
+            </div>
+            <div className="modal-body">
+              <div className="view-item-details">
+                <div className="view-item-row">
+                  <strong>Name:</strong>
+                  <span>{viewingItem.name}</span>
+                </div>
+                <div className="view-item-row">
+                  <strong>Base Cost:</strong>
+                  <span>₹{parseFloat(viewingItem.cost).toFixed(2)}</span>
+                </div>
+                <div className="view-item-row">
+                  <strong>Billing Period:</strong>
+                  <span>{BILLING_PERIODS.find(p => p.value === (viewingItem.billing_period || 'month'))?.label || 'Month'}</span>
+                </div>
+                {viewingItem.description && (
+                  <div className="view-item-row">
+                    <strong>Description:</strong>
+                    <span>{viewingItem.description}</span>
+                  </div>
+                )}
+                <div className="view-item-section">
+                  <h4>Pricing by Billing Period:</h4>
+                  <div className="pricing-breakdown">
+                    {BILLING_PERIODS.map(period => {
+                      const price = viewingItem.prices[period.value];
+                      return (
+                        <div key={period.value} className="pricing-breakdown-item">
+                          <span className="period-label">{period.label}:</span>
+                          <span className="period-price">
+                            {price !== undefined && price !== null && price !== '' 
+                              ? `₹${parseFloat(price).toFixed(2)}` 
+                              : 'Not set'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button onClick={handleCancel} className="btn-secondary">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add/Edit Form */}
       {(showAddForm || editingItem) && (
@@ -424,6 +601,13 @@ function AdminPanel() {
                     </td>
                     <td className="item-description">{item.description || '-'}</td>
                     <td className="item-actions">
+                      <button
+                        onClick={() => handleView(item)}
+                        className="btn-view"
+                        title="View Rate Card"
+                      >
+                        👁️ View
+                      </button>
                       <button
                         onClick={() => handleEdit(item)}
                         className="btn-edit"

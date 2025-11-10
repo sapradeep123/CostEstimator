@@ -30,8 +30,10 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'Cost Estimator API is running' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-  console.log(`API available at http://localhost:${PORT}/api`);
+const HOST = process.env.HOST || '0.0.0.0';
+
+app.listen(PORT, HOST, () => {
+  console.log(`Server is running on ${HOST}:${PORT}`);
+  console.log(`API available at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/api`);
 });
 
