@@ -77,6 +77,46 @@
   line-height: 1;
 }
 
+.tax-breakdown-summary {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: 0.85rem;
+}
+
+.tax-line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  opacity: 0.9;
+}
+
+.tax-line.grand-total {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.service-item-cost .original-cost {
+  text-decoration: line-through;
+  color: #999;
+  margin-right: 0.5rem;
+}
+
+.service-item-cost .final-cost {
+  font-weight: 600;
+  color: #2d5016;
+  margin-right: 0.5rem;
+}
+
+.service-item-cost .tax-info {
+  font-size: 0.85rem;
+  color: #666;
+  font-style: italic;
+}
+
 /* Tabs Navigation */
 .tabs-container {
   background: white;

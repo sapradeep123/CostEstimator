@@ -29,7 +29,10 @@ const initializeDatabase = async () => {
         cost DECIMAL(10, 2) NOT NULL,
         description TEXT,
         billing_period VARCHAR(50) DEFAULT 'month',
-        prices TEXT
+        prices TEXT,
+        tax_type VARCHAR(20) DEFAULT 'exclusive',
+        tax_rate DECIMAL(5, 2) DEFAULT 0,
+        transaction_type VARCHAR(10) DEFAULT 'intra'
       )
     `);
 
@@ -40,7 +43,10 @@ const initializeDatabase = async () => {
         cost DECIMAL(10, 2) NOT NULL,
         description TEXT,
         billing_period VARCHAR(50) DEFAULT 'month',
-        prices TEXT
+        prices TEXT,
+        tax_type VARCHAR(20) DEFAULT 'exclusive',
+        tax_rate DECIMAL(5, 2) DEFAULT 0,
+        transaction_type VARCHAR(10) DEFAULT 'intra'
       )
     `);
 
@@ -51,7 +57,10 @@ const initializeDatabase = async () => {
         cost DECIMAL(10, 2) NOT NULL,
         description TEXT,
         billing_period VARCHAR(50) DEFAULT 'month',
-        prices TEXT
+        prices TEXT,
+        tax_type VARCHAR(20) DEFAULT 'exclusive',
+        tax_rate DECIMAL(5, 2) DEFAULT 0,
+        transaction_type VARCHAR(10) DEFAULT 'intra'
       )
     `);
 
@@ -62,7 +71,10 @@ const initializeDatabase = async () => {
         cost DECIMAL(10, 2) NOT NULL,
         description TEXT,
         billing_period VARCHAR(50) DEFAULT 'month',
-        prices TEXT
+        prices TEXT,
+        tax_type VARCHAR(20) DEFAULT 'exclusive',
+        tax_rate DECIMAL(5, 2) DEFAULT 0,
+        transaction_type VARCHAR(10) DEFAULT 'intra'
       )
     `);
 
@@ -73,9 +85,30 @@ const initializeDatabase = async () => {
         cost DECIMAL(10, 2) NOT NULL,
         description TEXT,
         billing_period VARCHAR(50) DEFAULT 'month',
-        prices TEXT
+        prices TEXT,
+        tax_type VARCHAR(20) DEFAULT 'exclusive',
+        tax_rate DECIMAL(5, 2) DEFAULT 0,
+        transaction_type VARCHAR(10) DEFAULT 'intra'
       )
     `);
+
+    // Add tax columns to existing tables if they don't exist
+    const tables = ['platforms', 'operating_systems', 'apps', 'products', 'additional_services'];
+    for (const table of tables) {
+      try {
+        await pool.query(`
+          ALTER TABLE ${table} 
+          ADD COLUMN IF NOT EXISTS tax_type VARCHAR(20) DEFAULT 'exclusive',
+          ADD COLUMN IF NOT EXISTS tax_rate DECIMAL(5, 2) DEFAULT 0,
+          ADD COLUMN IF NOT EXISTS transaction_type VARCHAR(10) DEFAULT 'intra'
+        `);
+      } catch (err) {
+        // Ignore if columns already exist
+        if (err.code !== '42701') {
+          console.error(`Error adding tax columns to ${table}:`, err);
+        }
+      }
+    }
 
     console.log('Database tables initialized successfully');
   } catch (error) {

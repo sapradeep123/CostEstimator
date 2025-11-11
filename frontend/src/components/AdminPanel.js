@@ -40,7 +40,10 @@ function AdminPanel() {
       '15days': '',
       month: '',
       annual: ''
-    }
+    },
+    tax_type: 'exclusive',
+    tax_rate: 0,
+    transaction_type: 'intra'
   });
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -130,7 +133,10 @@ function AdminPanel() {
         cost: parseFloat(formData.cost),
         description: formData.description,
         billing_period: formData.billing_period,
-        prices: prices
+        prices: prices,
+        tax_type: formData.tax_type,
+        tax_rate: parseFloat(formData.tax_rate) || 0,
+        transaction_type: formData.transaction_type
       });
       showMessage('Item added successfully');
       setFormData({ 
@@ -145,7 +151,10 @@ function AdminPanel() {
           '15days': '',
           month: '',
           annual: ''
-        }
+        },
+        tax_type: 'exclusive',
+        tax_rate: 0,
+        transaction_type: 'intra'
       });
       setShowAddForm(false);
       fetchPricingData();
@@ -175,7 +184,10 @@ function AdminPanel() {
         '15days': prices['15days'] || '',
         month: prices.month || '',
         annual: prices.annual || ''
-      }
+      },
+      tax_type: item.tax_type || 'exclusive',
+      tax_rate: item.tax_rate || 0,
+      transaction_type: item.transaction_type || 'intra'
     });
     setShowAddForm(false);
   };
@@ -202,7 +214,10 @@ function AdminPanel() {
         cost: parseFloat(formData.cost),
         description: formData.description,
         billing_period: formData.billing_period,
-        prices: prices
+        prices: prices,
+        tax_type: formData.tax_type,
+        tax_rate: parseFloat(formData.tax_rate) || 0,
+        transaction_type: formData.transaction_type
       });
       showMessage('Item updated successfully');
       setEditingItem(null);
@@ -218,7 +233,10 @@ function AdminPanel() {
           '15days': '',
           month: '',
           annual: ''
-        }
+        },
+        tax_type: 'exclusive',
+        tax_rate: 0,
+        transaction_type: 'intra'
       });
       fetchPricingData();
     } catch (error) {
@@ -550,6 +568,47 @@ function AdminPanel() {
                     />
                   </div>
                 ))}
+              </div>
+            </div>
+            <div className="pricing-section">
+              <h4>Tax Configuration</h4>
+              <p className="pricing-note">Configure GST settings for this item. Default is Exclusive Tax with 0% rate.</p>
+              <div className="pricing-grid">
+                <div className="pricing-item">
+                  <label>Tax Type *</label>
+                  <select
+                    value={formData.tax_type}
+                    onChange={(e) => setFormData({ ...formData, tax_type: e.target.value })}
+                  >
+                    <option value="exclusive">Exclusive Tax</option>
+                    <option value="inclusive">Inclusive Tax</option>
+                  </select>
+                  <small>Exclusive: Tax added on top. Inclusive: Tax included in price.</small>
+                </div>
+                <div className="pricing-item">
+                  <label>Tax Rate (%) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={formData.tax_rate}
+                    onChange={(e) => setFormData({ ...formData, tax_rate: e.target.value })}
+                    placeholder="0.00"
+                  />
+                  <small>Enter GST percentage (e.g., 18 for 18%)</small>
+                </div>
+                <div className="pricing-item">
+                  <label>Transaction Type *</label>
+                  <select
+                    value={formData.transaction_type}
+                    onChange={(e) => setFormData({ ...formData, transaction_type: e.target.value })}
+                  >
+                    <option value="intra">Intra-State (CGST + SGST)</option>
+                    <option value="inter">Inter-State (IGST)</option>
+                  </select>
+                  <small>Intra: Same state. Inter: Different states.</small>
+                </div>
               </div>
             </div>
             <div className="form-actions">

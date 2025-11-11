@@ -225,7 +225,7 @@ const getTableName = (category) => {
 
 // Create new item
 router.post('/item', async (req, res) => {
-  const { category, name, cost, description, billing_period } = req.body;
+  const { category, name, cost, description, billing_period, tax_type, tax_rate, transaction_type } = req.body;
 
   if (!category || !name || cost === undefined) {
     return res.status(400).json({ error: 'Category, name, and cost are required' });
@@ -244,13 +244,18 @@ router.post('/item', async (req, res) => {
   // Prepare prices JSON
   const prices = req.body.prices || {};
   const pricesJson = JSON.stringify(prices);
+  
+  // Tax fields with defaults
+  const taxType = tax_type || 'exclusive';
+  const taxRate = tax_rate !== undefined ? parseFloat(tax_rate) : 0;
+  const transactionType = transaction_type || 'intra';
 
   try {
     const result = await db.query(
-      `INSERT INTO ${tableName} (name, cost, description, billing_period, prices) 
-       VALUES ($1, $2, $3, $4, $5) 
+      `INSERT INTO ${tableName} (name, cost, description, billing_period, prices, tax_type, tax_rate, transaction_type) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
        RETURNING id`,
-      [name, parsedCost, description || '', req.body.billing_period || 'month', pricesJson]
+      [name, parsedCost, description || '', req.body.billing_period || 'month', pricesJson, taxType, taxRate, transactionType]
     );
     
     res.json({ 
@@ -270,7 +275,7 @@ router.post('/item', async (req, res) => {
 // Update item
 router.put('/item/:category/:id', async (req, res) => {
   const { category, id } = req.params;
-  const { name, cost, description, billing_period } = req.body;
+  const { name, cost, description, billing_period, tax_type, tax_rate, transaction_type } = req.body;
 
   const tableName = getTableName(category);
   if (!tableName) {
@@ -289,13 +294,18 @@ router.put('/item/:category/:id', async (req, res) => {
   // Prepare prices JSON
   const prices = req.body.prices || {};
   const pricesJson = JSON.stringify(prices);
+  
+  // Tax fields with defaults
+  const taxType = tax_type || 'exclusive';
+  const taxRate = tax_rate !== undefined ? parseFloat(tax_rate) : 0;
+  const transactionType = transaction_type || 'intra';
 
   try {
     const result = await db.query(
       `UPDATE ${tableName} 
-       SET name = $1, cost = $2, description = $3, billing_period = $4, prices = $5 
-       WHERE id = $6`,
-      [name, parsedCost, description || '', req.body.billing_period || 'month', pricesJson, id]
+       SET name = $1, cost = $2, description = $3, billing_period = $4, prices = $5, tax_type = $6, tax_rate = $7, transaction_type = $8
+       WHERE id = $9`,
+      [name, parsedCost, description || '', req.body.billing_period || 'month', pricesJson, taxType, taxRate, transactionType, id]
     );
     
     if (result.rowCount === 0) {

@@ -138,7 +138,8 @@ function Calculator() {
   const getCategoryTotal = (category) => {
     const items = getSelectedItems(category);
     return items.reduce((sum, item) => {
-      return sum + (item.cost || 0);
+      // Use finalAmount if available (includes tax), otherwise use cost
+      return sum + (item.finalAmount || item.cost || 0);
     }, 0);
   };
 
@@ -150,12 +151,17 @@ function Calculator() {
   };
 
   const totalCost = costBreakdown ? (() => {
+    if (costBreakdown.taxBreakdown && costBreakdown.taxBreakdown.grandTotal > 0) {
+      return costBreakdown.taxBreakdown.grandTotal;
+    }
     let total = 0;
     TABS.forEach(tab => {
       total += getCategoryTotal(tab.id);
     });
     return total;
   })() : 0;
+  
+  const taxBreakdown = costBreakdown?.taxBreakdown || null;
 
   const getPeriodLabel = (period) => {
     return BILLING_PERIODS.find(p => p.value === period)?.label || 'Month';
@@ -181,6 +187,40 @@ function Calculator() {
               Total Estimated Cost
             </div>
             <div className="estimated-cost-amount">₹{totalCost.toFixed(2)}</div>
+            {costBreakdown && costBreakdown.taxBreakdown && (
+              <div className="tax-breakdown-summary">
+                <div className="tax-line">
+                  <span>Non-Taxable:</span>
+                  <span>₹{costBreakdown.taxBreakdown.nonTaxable.toFixed(2)}</span>
+                </div>
+                <div className="tax-line">
+                  <span>Taxable Amount:</span>
+                  <span>₹{costBreakdown.taxBreakdown.taxable.toFixed(2)}</span>
+                </div>
+                {(costBreakdown.taxBreakdown.cgst > 0 || costBreakdown.taxBreakdown.sgst > 0) && (
+                  <>
+                    <div className="tax-line">
+                      <span>CGST:</span>
+                      <span>₹{costBreakdown.taxBreakdown.cgst.toFixed(2)}</span>
+                    </div>
+                    <div className="tax-line">
+                      <span>SGST:</span>
+                      <span>₹{costBreakdown.taxBreakdown.sgst.toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
+                {costBreakdown.taxBreakdown.igst > 0 && (
+                  <div className="tax-line">
+                    <span>IGST:</span>
+                    <span>₹{costBreakdown.taxBreakdown.igst.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="tax-line grand-total">
+                  <span>Grand Total:</span>
+                  <span>₹{costBreakdown.taxBreakdown.grandTotal.toFixed(2)}</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -263,7 +303,20 @@ function Calculator() {
                               <div className="service-item-content">
                                 <div className="service-item-name">{item.name}</div>
                                 <div className="service-item-cost">
-                                  ₹{item.cost.toFixed(2)} / {getPeriodLabel(categoryPeriod).toLowerCase()}
+                                  {item.finalAmount !== undefined && item.finalAmount !== item.cost ? (
+                                    <>
+                                      <span className="original-cost">₹{item.cost.toFixed(2)}</span>
+                                      <span className="final-cost">₹{item.finalAmount.toFixed(2)}</span>
+                                      {item.gst && (
+                                        <span className="tax-info">
+                                          {item.taxType === 'inclusive' ? '(Incl. Tax)' : '(Excl. Tax)'} 
+                                          {item.taxRate > 0 && ` @${item.taxRate}%`}
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : (
+                                    `₹${item.cost.toFixed(2)}`
+                                  )} / {getPeriodLabel(categoryPeriod).toLowerCase()}
                                 </div>
                                 {item.description && (
                                   <div className="service-item-description">{item.description}</div>
